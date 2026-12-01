@@ -1,7 +1,15 @@
+
 import 'package:flutter/material.dart';
+import 'package:intl/date_symbol_data_local.dart';
+
 import 'pages/splash_screen_page.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  // Inisialisasi format tanggal bahasa Indonesia
+  await initializeDateFormatting('id_ID', null);
+
   runApp(const SmartKasirApp());
 }
 
@@ -26,6 +34,7 @@ class SmartKasirApp extends StatelessWidget {
           foregroundColor: Colors.white,
         ),
       ),
+
       // Mengarahkan aplikasi pertama kali ke SplashScreenPage
       home: const SplashScreenPage(),
     );
