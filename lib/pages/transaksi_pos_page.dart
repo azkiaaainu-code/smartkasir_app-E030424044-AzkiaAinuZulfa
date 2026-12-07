@@ -1,4 +1,6 @@
 
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -172,6 +174,73 @@ class _TransaksiPosPageState extends State<TransaksiPosPage> {
         duration: const Duration(seconds: 2),
       ),
     );
+  }
+
+  // Menampilkan gambar produk dari Base64 maupun URL
+  Widget _buildGambarProduk(String? gambarUrl) {
+    Widget gambarPengganti() {
+      return Container(
+        width: double.infinity,
+        height: 85,
+        decoration: BoxDecoration(
+          color: warnaMuda,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Icon(
+          Icons.image_not_supported_outlined,
+          color: warnaGelap,
+          size: 32,
+        ),
+      );
+    }
+
+    if (gambarUrl == null || gambarUrl.trim().isEmpty) {
+      return gambarPengganti();
+    }
+
+    final sumber = gambarUrl.trim();
+
+    // Menampilkan gambar dari URL HTTP atau HTTPS
+    if (sumber.startsWith('http://') ||
+        sumber.startsWith('https://')) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(8),
+        child: Image.network(
+          sumber,
+          width: double.infinity,
+          height: 85,
+          fit: BoxFit.cover,
+          errorBuilder: (context, error, stackTrace) {
+            return gambarPengganti();
+          },
+        ),
+      );
+    }
+
+    // Menampilkan gambar dari Base64 atau Data URI
+    try {
+      final base64String = sumber.contains(',')
+          ? sumber.substring(sumber.indexOf(',') + 1)
+          : sumber;
+
+      final bytes = base64Decode(base64String);
+
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(8),
+        child: Image.memory(
+          bytes,
+          width: double.infinity,
+          height: 85,
+          fit: BoxFit.cover,
+          errorBuilder: (context, error, stackTrace) {
+            return gambarPengganti();
+          },
+        ),
+      );
+    } catch (e) {
+      debugPrint('Gagal membaca gambar produk: $e');
+      return gambarPengganti();
+    }
   }
 
   @override
@@ -423,7 +492,7 @@ class _TransaksiPosPageState extends State<TransaksiPosPage> {
           gridDelegate:
               const SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: 2,
-            mainAxisExtent: 175,
+            mainAxisExtent: 230,
             crossAxisSpacing: 10,
             mainAxisSpacing: 10,
           ),
@@ -499,7 +568,15 @@ class _TransaksiPosPageState extends State<TransaksiPosPage> {
                             ),
                         ],
                       ),
-                      const SizedBox(height: 12),
+
+                      const SizedBox(height: 8),
+
+                      // Foto produk
+                      _buildGambarProduk(produk.gambarUrl),
+
+                      const SizedBox(height: 6),
+
+                      // Nama produk
                       Text(
                         produk.nama,
                         maxLines: 2,
@@ -509,7 +586,10 @@ class _TransaksiPosPageState extends State<TransaksiPosPage> {
                           fontSize: 13,
                         ),
                       ),
+
                       const Spacer(),
+
+                      // Harga produk
                       Text(
                         _currency.format(produk.hargaJual),
                         style: TextStyle(
@@ -518,7 +598,10 @@ class _TransaksiPosPageState extends State<TransaksiPosPage> {
                           fontWeight: FontWeight.bold,
                         ),
                       ),
+
                       const SizedBox(height: 5),
+
+                      // Informasi stok
                       Row(
                         children: [
                           Icon(

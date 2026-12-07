@@ -13,7 +13,6 @@ import 'package:url_launcher/url_launcher.dart';
 import '../models/transaksi.dart';
 
 class ThermalReceiptHelper {
-  // Warna utama SmartKasir
   static const Color _primaryPink = Color(0xFFE91E63);
   static const Color _lightPink = Color(0xFFF48FB1);
 
@@ -24,7 +23,7 @@ class ThermalReceiptHelper {
   );
 
   // =========================================================================
-  // 1. RENDERER GAMBAR PRODUK LINTAS-PLATFORM (BASE64 KAMERA/GALERI & URL WEB)
+  // 1. RENDERER GAMBAR PRODUK
   // =========================================================================
 
   static Widget buildProductImage(
@@ -49,11 +48,9 @@ class ThermalReceiptHelper {
       return fallbackBox;
     }
 
-    // Jika gambar berasal dari hasil tangkapan kamera/galeri (Data URI Base64)
     if (gambarUrl.startsWith('data:image')) {
       try {
         final commaIdx = gambarUrl.indexOf(',');
-
         final b64Payload = commaIdx != -1
             ? gambarUrl.substring(commaIdx + 1)
             : gambarUrl;
@@ -72,7 +69,6 @@ class ThermalReceiptHelper {
       }
     }
 
-    // Jika gambar berasal dari URL internet (seperti 6 produk dummy awal)
     return Image.network(
       gambarUrl,
       height: height,
@@ -83,7 +79,7 @@ class ThermalReceiptHelper {
   }
 
   // =========================================================================
-  // 2. MEMUAT IDENTITAS TOKO DARI SHAREDPREFERENCES (TERHUBUNG PROFIL TOKO)
+  // 2. MEMUAT PROFIL TOKO
   // =========================================================================
 
   static Future<Map<String, String>> loadProfilToko() async {
@@ -99,20 +95,63 @@ class ThermalReceiptHelper {
     };
   }
 
-  // Helper perataan tengah teks 32 karakter kertas thermal 58mm
-  static String _center32(String text) {
-    final clean = text.trim();
+  // =========================================================================
+  // 3. FORMAT TEKS STRUK 32 KARAKTER
+  // =========================================================================
 
-    if (clean.length >= 32) {
-      return clean.substring(0, 32);
+  // Membungkus teks panjang menjadi beberapa baris.
+  // Tidak memotong alamat atau nama toko.
+  static List<String> _wrap32(String text) {
+    final words = text.trim().split(RegExp(r'\s+'));
+    final lines = <String>[];
+    var currentLine = '';
+
+    for (final word in words) {
+      if (word.isEmpty) continue;
+
+      // Menangani kata yang panjangnya lebih dari 32 karakter.
+      if (word.length > 32) {
+        if (currentLine.isNotEmpty) {
+          lines.add(currentLine);
+          currentLine = '';
+        }
+
+        for (var i = 0; i < word.length; i += 32) {
+          final end = (i + 32 < word.length) ? i + 32 : word.length;
+          lines.add(word.substring(i, end));
+        }
+        continue;
+      }
+
+      final candidate =
+          currentLine.isEmpty ? word : '$currentLine $word';
+
+      if (candidate.length <= 32) {
+        currentLine = candidate;
+      } else {
+        if (currentLine.isNotEmpty) {
+          lines.add(currentLine);
+        }
+        currentLine = word;
+      }
     }
 
-    final padLeft = ((32 - clean.length) ~/ 2) + clean.length;
+    if (currentLine.isNotEmpty) {
+      lines.add(currentLine);
+    }
 
-    return clean.padLeft(padLeft).padRight(32);
+    return lines.isEmpty ? [''] : lines;
   }
 
-  // Helper perataan kiri-kanan 32 karakter
+  // Membuat teks rata tengah dengan pembungkusan otomatis.
+  static List<String> _center32(String text) {
+    return _wrap32(text).map((line) {
+      final padLeft = ((32 - line.length) ~/ 2) + line.length;
+      return line.padLeft(padLeft).padRight(32);
+    }).toList();
+  }
+
+  // Format kiri dan kanan dalam satu baris.
   static String _leftRight32(String left, String right) {
     final safeRight = right.length > 32
         ? right.substring(0, 32)
@@ -134,7 +173,7 @@ class ThermalReceiptHelper {
   }
 
   // =========================================================================
-  // 3. GENERATOR TEKS STRUK THERMAL 58MM (STANDAR ESC/POS 32 KARAKTER)
+  // 4. GENERATOR TEKS STRUK THERMAL 58MM
   // =========================================================================
 
   static String generateThermalText58mm({
@@ -160,14 +199,24 @@ class ThermalReceiptHelper {
 
     try {
       final dt = DateTime.parse(transaksi.tanggalTransaksi);
-
       tglFormatted = DateFormat('dd/MM/yyyy HH:mm').format(dt);
     } catch (_) {}
 
     sb.writeln('================================');
-    sb.writeln(_center32(namaToko.toUpperCase()));
-    sb.writeln(_center32(alamatToko));
-    sb.writeln(_center32('WA: $noWa'));
+
+    for (final line in _center32(namaToko.toUpperCase())) {
+      sb.writeln(line);
+    }
+
+    // Alamat otomatis turun baris jika melebihi 32 karakter.
+    for (final line in _center32(alamatToko)) {
+      sb.writeln(line);
+    }
+
+    for (final line in _center32('WA: $noWa')) {
+      sb.writeln(line);
+    }
+
     sb.writeln('================================');
 
     sb.writeln(
@@ -193,11 +242,10 @@ class ThermalReceiptHelper {
     sb.writeln('--------------------------------');
 
     for (final item in details) {
-      final nama = item.namaProduk.length > 32
-          ? item.namaProduk.substring(0, 32)
-          : item.namaProduk;
-
-      sb.writeln(nama);
+      // Nama produk juga dibungkus agar tidak terpotong.
+      for (final line in _wrap32(item.namaProduk)) {
+        sb.writeln(line);
+      }
 
       final qtyHarga =
           '  ${item.jumlahQty} x ${_currency.format(item.hargaSatuan)}';
@@ -235,14 +283,18 @@ class ThermalReceiptHelper {
     );
 
     sb.writeln('================================');
-    sb.writeln(_center32(footerStruk));
-    sb.writeln(_center32('*** LUNAS & SAH ***'));
+
+    for (final line in _center32(footerStruk)) {
+      sb.writeln(line);
+    }
+
+    sb.writeln(_center32('*** LUNAS & SAH ***').first);
 
     return sb.toString();
   }
 
   // =========================================================================
-  // 4. GENERATOR LAPORAN REKAPITULASI PENJUALAN FORMAT CSV
+  // 5. GENERATOR LAPORAN CSV
   // =========================================================================
 
   static String generateCsvReport(List<Transaksi> listTransaksi) {
@@ -278,7 +330,7 @@ class ThermalReceiptHelper {
   }
 
   // =========================================================================
-  // 5. DIALOG PREVIEW KERTAS STRUK THERMAL 58MM + CETAK BLUETOOTH & SHARE WA
+  // 6. DIALOG PREVIEW STRUK THERMAL + SHARE WHATSAPP
   // =========================================================================
 
   static Future<void> showThermalPreviewDialog(
@@ -306,10 +358,7 @@ class ThermalReceiptHelper {
           ),
           title: const Row(
             children: [
-              Icon(
-                Icons.print_outlined,
-                color: _primaryPink,
-              ),
+              Icon(Icons.print_outlined, color: _primaryPink),
               SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -327,16 +376,13 @@ class ThermalReceiptHelper {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                // Simulasi Kertas Thermal Putih Monospace 32 Karakter
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: Colors.grey.shade300,
-                    ),
+                    border: Border.all(color: Colors.grey.shade300),
                     boxShadow: [
                       BoxShadow(
                         color: Colors.black.withValues(alpha: 0.05),
@@ -370,7 +416,6 @@ class ThermalReceiptHelper {
           ),
           actionsAlignment: MainAxisAlignment.spaceBetween,
           actions: [
-            // Tombol Salin Clipboard
             TextButton.icon(
               icon: const Icon(
                 Icons.copy,
@@ -379,10 +424,7 @@ class ThermalReceiptHelper {
               ),
               label: const Text(
                 'Salin',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: _primaryPink,
-                ),
+                style: TextStyle(fontSize: 12, color: _primaryPink),
               ),
               onPressed: () async {
                 await Clipboard.setData(
@@ -401,8 +443,6 @@ class ThermalReceiptHelper {
                 );
               },
             ),
-
-            // Tombol Kirim Struk ke WhatsApp
             TextButton.icon(
               icon: const Icon(
                 Icons.chat_outlined,
@@ -432,8 +472,6 @@ class ThermalReceiptHelper {
                 );
               },
             ),
-
-            // Tombol Cetak Thermal Bluetooth ESC/POS
             ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
                 backgroundColor: _primaryPink,
@@ -477,7 +515,7 @@ class ThermalReceiptHelper {
   }
 
   // =========================================================================
-  // 6. DIALOG EKSPOR LAPORAN REKAPITULASI PENJUALAN CSV
+  // 7. DIALOG EKSPOR CSV
   // =========================================================================
 
   static Future<void> showCsvExportDialog(
@@ -495,10 +533,7 @@ class ThermalReceiptHelper {
           ),
           title: const Row(
             children: [
-              Icon(
-                Icons.table_view,
-                color: _primaryPink,
-              ),
+              Icon(Icons.table_view, color: _primaryPink),
               SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -552,8 +587,6 @@ class ThermalReceiptHelper {
                 style: TextStyle(color: _primaryPink),
               ),
             ),
-
-            // Tombol Kirim Rekap CSV ke WhatsApp Owner
             TextButton.icon(
               icon: const Icon(
                 Icons.share,
@@ -582,17 +615,12 @@ class ThermalReceiptHelper {
                 );
               },
             ),
-
-            // Tombol Salin CSV
             ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
                 backgroundColor: _primaryPink,
                 foregroundColor: Colors.white,
               ),
-              icon: const Icon(
-                Icons.copy,
-                size: 16,
-              ),
+              icon: const Icon(Icons.copy, size: 16),
               label: const Text('Salin CSV'),
               onPressed: () async {
                 await Clipboard.setData(
