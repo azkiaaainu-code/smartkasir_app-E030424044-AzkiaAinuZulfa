@@ -1,11 +1,13 @@
+
 // Mengimpor antarmuka Material Design Flutter
 import 'package:flutter/material.dart';
 // Mengimpor format mata uang
 import 'package:intl/intl.dart';
 
-// Mengimpor model data, database helper, dan formulir produk
+// Mengimpor model data, database helper, helper struk, dan halaman terkait
 import '../models/produk.dart';
 import '../helpers/database_helper.dart';
+import '../helpers/thermal_receipt_helper.dart';
 import 'form_produk_page.dart';
 import 'kelola_pelanggan_page.dart';
 
@@ -20,6 +22,7 @@ class DashboardPage extends StatefulWidget {
 class _DashboardPageState extends State<DashboardPage> {
   // Indeks kategori aktif terpilih
   int _kategoriTerpilih = 0;
+
   final List<String> _kategoriList = [
     'Semua',
     'Makanan',
@@ -41,12 +44,14 @@ class _DashboardPageState extends State<DashboardPage> {
       symbol: 'Rp ',
       decimalDigits: 0,
     );
+
     return formatCurrency.format(nominal);
   }
 
   @override
   void initState() {
     super.initState();
+
     // Memuat data produk pertama kali saat dashboard dibuka
     _muatDataProduk();
   }
@@ -61,7 +66,7 @@ class _DashboardPageState extends State<DashboardPage> {
   void _muatDataProduk() {
     setState(() {
       if (_keywordPencarian.trim().isNotEmpty) {
-        // KONTROL PERCABANGAN: Jika ada pencarian, gunakan searchProduk (SQL LIKE)
+        // Jika ada pencarian, gunakan searchProduk (SQL LIKE)
         _produkFuture = DatabaseHelper.instance.searchProduk(
           _keywordPencarian.trim(),
         );
@@ -74,7 +79,7 @@ class _DashboardPageState extends State<DashboardPage> {
     });
   }
 
-  // --- LOGIKA DIALOG KONFIRMASI HAPUS PRODUK (MODAL ALERTDIALOG) ---
+  // Dialog konfirmasi hapus produk
   void _konfirmasiHapusProduk(Produk item) {
     showDialog(
       context: context,
@@ -193,9 +198,7 @@ class _DashboardPageState extends State<DashboardPage> {
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(
-              alpha: 0.08,
-            ),
+            color: Colors.black.withValues(alpha: 0.08),
             blurRadius: 8,
             spreadRadius: 1,
             offset: const Offset(0, 3),
@@ -212,21 +215,12 @@ class _DashboardPageState extends State<DashboardPage> {
             ),
             child: Stack(
               children: [
-                Image.network(
+                // Renderer lintas-platform:
+                // Mendukung gambar Base64 dan URL
+                ThermalReceiptHelper.buildProductImage(
                   item.gambarUrl,
                   height: 105,
                   width: double.infinity,
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) =>
-                      Container(
-                    height: 105,
-                    color: Colors.grey.shade200,
-                    child: const Icon(
-                      Icons.fastfood,
-                      size: 36,
-                      color: Colors.grey,
-                    ),
-                  ),
                 ),
 
                 // Badge diskon promo

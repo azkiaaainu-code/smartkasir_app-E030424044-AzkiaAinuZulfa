@@ -84,7 +84,6 @@ class DatabaseHelper {
   // ==========================================
 
   Future<void> _createDB(Database db, int version) async {
-
     // TABEL 1: PRODUK
     await db.execute('''
       CREATE TABLE produk (
@@ -283,7 +282,6 @@ class DatabaseHelper {
           12000, 2, 24000
         )
       ''');
-
     } catch (e) {
       debugPrint('Gagal membuat transaksi awal: $e');
     }
@@ -298,7 +296,6 @@ class DatabaseHelper {
     int oldVersion,
     int newVersion,
   ) async {
-
     // Memastikan tabel produk tersedia
     await db.execute('''
       CREATE TABLE IF NOT EXISTS produk (
@@ -449,7 +446,6 @@ class DatabaseHelper {
     final db = await instance.database;
 
     return await db.transaction<int>((txn) async {
-
       // Validasi dan simpan transaksi induk
       final idTransaksi = await txn.insert(
         'transaksi',
@@ -458,7 +454,6 @@ class DatabaseHelper {
 
       // Simpan detail dan potong stok
       for (final item in details) {
-
         if (item.jumlahQty <= 0) {
           throw Exception('Jumlah produk harus lebih dari nol.');
         }
@@ -622,7 +617,32 @@ class DatabaseHelper {
   }
 
   // ==========================================
-  // 7. CRUD PRODUK (MODUL M11)
+  // 7. ANALITIK TOP PRODUK TERLARIS (M15)
+  // ==========================================
+
+  // Mengambil daftar produk paling laris berdasarkan jumlah penjualan
+  Future<List<Map<String, dynamic>>> getTopProdukTerlaris({
+    int limit = 5,
+  }) async {
+    final db = await instance.database;
+
+    final result = await db.rawQuery('''
+      SELECT
+        id_produk,
+        nama_produk,
+        COALESCE(SUM(jumlah_qty), 0) AS total_qty,
+        COALESCE(SUM(subtotal), 0) AS total_omzet
+      FROM detail_transaksi
+      GROUP BY id_produk, nama_produk
+      ORDER BY total_qty DESC, total_omzet DESC
+      LIMIT ?
+    ''', [limit]);
+
+    return result;
+  }
+
+  // ==========================================
+  // 8. CRUD PRODUK (MODUL M11)
   // ==========================================
 
   Future<int> insertProduk(Produk produk) async {
@@ -699,7 +719,7 @@ class DatabaseHelper {
   }
 
   // ==========================================
-  // 8. CRUD KARYAWAN (MODUL M12)
+  // 9. CRUD KARYAWAN (MODUL M12)
   // ==========================================
 
   Future<int> insertKaryawan(Karyawan karyawan) async {
@@ -740,7 +760,7 @@ class DatabaseHelper {
   }
 
   // ==========================================
-  // 9. CRUD PELANGGAN (MODUL M13)
+  // 10. CRUD PELANGGAN (MODUL M13)
   // ==========================================
 
   Future<int> insertPelanggan(Pelanggan pelanggan) async {

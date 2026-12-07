@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/database_helper.dart';
+import '../helpers/thermal_receipt_helper.dart';
 import '../models/produk.dart';
 import '../models/pelanggan.dart';
 import '../models/cart_item.dart';
@@ -1148,6 +1149,8 @@ class _TransaksiPosPageState extends State<TransaksiPosPage> {
         nominalBayar,
         kembali,
         metode,
+        trx,
+        details,
       );
     } catch (e) {
       if (!mounted) return;
@@ -1159,12 +1162,14 @@ class _TransaksiPosPageState extends State<TransaksiPosPage> {
     }
   }
 
-  // Dialog struk digital
+  // Dialog struk digital dan akses struk thermal 58mm
   void _tampilkanStruk(
     String nomorFaktur,
     double nominalBayar,
     double kembali,
     String metode,
+    Transaksi trx,
+    List<DetailTransaksi> details,
   ) {
     final total = _totalBelanjaCart;
     final jumlahItem = _totalItemCart;
@@ -1279,6 +1284,29 @@ class _TransaksiPosPageState extends State<TransaksiPosPage> {
             ),
           ),
           actions: [
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                icon: const Icon(
+                  Icons.print_outlined,
+                  size: 18,
+                ),
+                label: const Text('Struk Thermal 58mm'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: warnaGelap,
+                  side: const BorderSide(
+                    color: warnaGelap,
+                  ),
+                ),
+                onPressed: () {
+                  ThermalReceiptHelper.showThermalPreviewDialog(
+                    dialogContext,
+                    transaksi: trx,
+                    details: details,
+                  );
+                },
+              ),
+            ),
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
